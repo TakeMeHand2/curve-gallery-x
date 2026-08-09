@@ -1,0 +1,548 @@
+* { 
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body { 
+  width: 100vw; 
+  font-family: 'Inter', system-ui, sans-serif;
+  color: #2a2a28;
+}
+
+#canvas-container {
+  position: fixed; 
+  top: 0; 
+  left: 0; 
+  width: 100vw; 
+  height: 100vh;
+}
+
+#canvas-container::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at center, transparent 55%, rgba(40, 38, 35, 0.1) 100%);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+body:not(.visualizer-active) #canvas-container::after {
+  opacity: 1;
+}
+
+canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Brand header */
+.brand-header {
+  position: fixed;
+  top: 1.6rem;
+  left: 1.6rem;
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+  mix-blend-mode: difference;
+  color: #f7f6f4;
+}
+
+.brand-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1.25rem, 2.2vw, 1.8rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.brand-subtitle {
+  display: block;
+  margin-top: 0.35rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.65rem;
+  font-weight: 300;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+/* Progress track */
+.progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 2px;
+  z-index: 2;
+  background: rgba(0, 0, 0, 0.06);
+  pointer-events: none;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  background: #2a2a28;
+  transform-origin: left;
+  transition: width 0.15s linear;
+}
+
+body.visualizer-active .progress-fill {
+  background: #f7f6f4;
+}
+
+/* Unified pill buttons */
+.pill {
+  position: fixed;
+  z-index: 2;
+  padding: 0.65rem 1.4rem;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #2a2a28;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+              background 0.25s ease,
+              border-color 0.25s ease,
+              color 0.25s ease,
+              box-shadow 0.25s ease;
+}
+
+.pill:hover {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(0, 0, 0, 0.22);
+  transform: scale(1.04);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.pill.active {
+  background: #2a2a28;
+  color: #f7f6f4;
+  border-color: #2a2a28;
+}
+
+.scroll-toggle {
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.scroll-toggle:hover {
+  transform: translateX(-50%) scale(1.04);
+}
+
+.visualizer-toggle {
+  top: 1.5rem;
+  right: 1.5rem;
+}
+
+.btns-container{
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  bottom: 1.5rem;
+  left: 1.5rem;
+  gap: 6px;
+  z-index: 2;
+}
+
+.path-btn {
+  padding: 6px 14px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  color: #5a5a56;
+  font-weight: 400;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: all 0.2s ease;
+}
+
+.path-btn:hover {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: #1a1a18;
+}
+
+.path-btn.active {
+  color: #f7f6f4;
+  background: #2a2a28;
+  border-color: #2a2a28;
+}
+
+.zoom-close {
+  position: fixed;
+  top: 1.5rem;
+  right: 1.5rem;
+  z-index: 3;
+  width: 2.5rem;
+  height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
+  color: #2a2a28;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 1.25rem;
+  line-height: 1;
+  transition: all 0.2s ease-in-out;
+}
+
+.zoom-close:hover {
+  background: rgba(255, 255, 255, 0.95);
+  transform: scale(1.08);
+}
+
+.audio-hint {
+  position: fixed;
+  top: 6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 1rem 1.5rem;
+  border-radius: 12px;
+  background: rgba(20, 20, 22, 0.85);
+  backdrop-filter: blur(10px);
+  color: #f0ede8;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.85rem;
+  text-align: center;
+  pointer-events: none;
+  max-width: min(420px, 86vw);
+}
+
+/* Settings button (bottom-right, above keyboard hint) */
+.settings-btn {
+  bottom: 1.5rem;
+  right: 1.5rem;
+}
+
+/* Settings panel */
+.settings-root {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+}
+
+.settings-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(24, 22, 20, 0.35);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.settings-panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, 90vw);
+  max-height: 82vh;
+  overflow-y: auto;
+  padding: 1.6rem;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 18px;
+  background: rgba(250, 248, 244, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.22);
+  color: #2a2a28;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.settings-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  margin-bottom: 1.2rem;
+}
+
+.settings-field {
+  display: block;
+  margin-bottom: 1.1rem;
+}
+
+.settings-field > span {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7a776f;
+  margin-bottom: 0.4rem;
+}
+
+.settings-field input[type="text"] {
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.75);
+  color: #2a2a28;
+  font-family: inherit;
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.settings-field input[type="text"]:focus {
+  border-color: #2a2a28;
+  box-shadow: 0 0 0 3px rgba(42, 42, 40, 0.08);
+}
+
+.settings-file {
+  display: block;
+}
+
+.settings-file input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.settings-file-label {
+  display: inline-block;
+  padding: 0.5rem 1.1rem;
+  border: 1px dashed rgba(0, 0, 0, 0.22);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: #4a4a46;
+  transition: all 0.2s ease;
+}
+
+.settings-file-label:hover {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.35);
+}
+
+.settings-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 0.7rem;
+}
+
+.settings-thumb {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.settings-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.settings-thumb-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(20, 20, 18, 0.75);
+  color: #f7f6f4;
+  font-size: 0.6rem;
+  line-height: 1;
+}
+
+.settings-hint {
+  min-height: 1rem;
+  font-size: 0.75rem;
+  color: #9a5648;
+  margin: 0.2rem 0 0.6rem;
+}
+
+.settings-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.settings-save,
+.settings-reset {
+  padding: 0.6rem 1.4rem;
+  border-radius: 999px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.82rem;
+  transition: all 0.2s ease;
+}
+
+.settings-save {
+  border: 1px solid #2a2a28;
+  background: #2a2a28;
+  color: #f7f6f4;
+}
+
+.settings-save:hover {
+  transform: scale(1.04);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+}
+
+.settings-reset {
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  background: rgba(255, 255, 255, 0.55);
+  color: #2a2a28;
+}
+
+.settings-reset:hover {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+/* Keyboard hint */
+.kbd-hint {
+  position: fixed;
+  bottom: 4.7rem;
+  right: 1.5rem;
+  z-index: 2;
+  display: flex;
+  gap: 0.9rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(8px);
+  color: #5a5a56;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.68rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+  pointer-events: none;
+}
+
+body:hover .kbd-hint,
+body:focus-within .kbd-hint {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.kbd-hint kbd {
+  display: inline-block;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.6);
+  font-family: inherit;
+  font-size: 0.68rem;
+  color: #2a2a28;
+}
+
+/* Visualizer mode: keep gallery controls at the edges and dimmed */
+body.visualizer-active .scroll-toggle,
+body.visualizer-active .btns-container,
+body.visualizer-active .brand-header,
+body.visualizer-active .progress-track,
+body.visualizer-active .kbd-hint,
+body.visualizer-active .settings-btn {
+  opacity: 0.15;
+  pointer-events: none;
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+body.visualizer-active .scroll-toggle {
+  transform: translateX(-50%) translateY(24px);
+}
+
+body.visualizer-active .btns-container {
+  transform: translateY(16px);
+}
+
+body.visualizer-active .pill,
+body.visualizer-active .path-btn,
+body.visualizer-active .zoom-close {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* Custom cursor */
+.cursor,
+.cursor-trail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 9999;
+  mix-blend-mode: difference;
+  will-change: transform;
+}
+
+.cursor {
+  width: 8px;
+  height: 8px;
+  background: #f7f6f4;
+  transform: translate(-50%, -50%) scale(1);
+  transition: width 0.2s ease, height 0.2s ease, background 0.2s ease;
+}
+
+.cursor.hover {
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  border: 1px solid #f7f6f4;
+}
+
+.cursor.active {
+  transform: translate(-50%, -50%) scale(0.6);
+}
+
+.cursor-trail {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(247, 246, 244, 0.35);
+  transform: translate(-50%, -50%) scale(1);
+  transition: transform 0.15s ease, opacity 0.2s ease;
+}
+
+.cursor-trail.hover {
+  transform: translate(-50%, -50%) scale(1.6);
+  opacity: 0.15;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Custom cursor 只在精确指针设备（鼠标/触控板）上接管系统光标 */
+@media (pointer: fine) {
+  body,
+  body * {
+    cursor: none !important;
+  }
+}
+
+/* 粗指针设备（触屏）隐藏自定义光标 DOM，保留系统光标 */
+@media (pointer: coarse) {
+  .cursor,
+  .cursor-trail {
+    display: none;
+  }
+}
+
