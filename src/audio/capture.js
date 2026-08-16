@@ -31,6 +31,7 @@ export async function initAudio(state) {
       8000
     )
     startAnalyser(a.stream)
+    a.sourceType = 'screen'   // 屏幕音频源(外部设备播放音乐检测仅此源启用)
   } catch (e) {
     console.warn('Screen audio capture failed, falling back to microphone:', e)
     try {
@@ -39,8 +40,10 @@ export async function initAudio(state) {
         5000
       )
       startAnalyser(a.stream)
+      a.sourceType = 'mic'    // 麦克风源:捕获环境/回声,不判定为外部音乐
     } catch (e2) {
       console.warn('Microphone access failed, using idle animation:', e2)
+      a.sourceType = null
     }
   }
 
@@ -61,6 +64,7 @@ export function stopAudio(state) {
     a.stream.getTracks().forEach(track => track.stop())
     a.stream = null
   }
+  a.sourceType = null
   if (a.context) {
     a.context.close().catch(() => {})
     a.context = null

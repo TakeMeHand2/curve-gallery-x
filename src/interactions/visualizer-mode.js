@@ -9,8 +9,11 @@ import { updateOrbitCameraPosition } from '../visualizer/update.js'
 import { getMostFocusedPlane } from '../gallery/focus.js'
 import { getCurveFrame } from '../gallery/curve.js'
 import { initAudio, stopAudio } from '../audio/capture.js'
+import { startAmbientPad, stopAmbientPad } from '../audio/synth.js'
 import { setBackgroundRGB } from '../core/scene.js'
 import { enterZoom } from './zoom.js'
+import { spawnRipple } from './ripples.js'
+import { updateGifOverlay } from '../visualizer/gif-overlay.js'
 
 const raycaster = new THREE.Raycaster()
 const pointer = new THREE.Vector2()
@@ -24,6 +27,8 @@ const ORBIT_MAX_RADIUS = 40
 // 点击画廊平面 → 进入缩放；视觉化模式下 → 拖拽轨道
 export function setupPointerHandlers(state, dom) {
   window.addEventListener('pointerdown', (event) => {
+    // 过渡期（进入/退出视觉化）内忽略一切指针交互，避免打断相机飞行
+    if (state.visualizerTransitioning) return
     if (state.zoomMode) return
 
     if (state.visualizerMode) {
@@ -33,6 +38,9 @@ export function setupPointerHandlers(state, dom) {
       state.visualizer.autoRotate = false
       return
     }
+
+    // 触摸/笔：交给 Observer 做滚动拖拽，避免手指一落即误触 zoom
+    if (event.pointerType === 'touch' || event.pointerType === 'pen') return
 
     // 仅当事件直接落在画布上才做 raycast；
     // 点在 UI 浮层（Settings 面板、按钮等 DOM 覆盖层）内的 pointerdown 会冒泡到 window，
@@ -47,6 +55,9 @@ export function setupPointerHandlers(state, dom) {
 
     if (intersects.length > 0) {
       enterZoom(state, dom, intersects[0].object)
+    } else {
+      // 点击画廊空白处:生成扩散金色光涟漪(相机前方固定距离处)
+      spawnRipple(state, raycaster.ray.at(8, new THREE.Vector3()), state.camera.position)
     }
   })
 
@@ -91,19 +102,38 @@ export function setupPointerHandlers(state, dom) {
 }
 
 // Visualize / Stop 切换
+// 状态机 token 化：每次 toggle 生成自增令牌，所有复位回调（onComplete/兜底超时）
+// 都校验令牌是否仍是最新，旧过渡的回调永不污染新过渡；兜底超时可清理，
+// 避免提前复位导致快速操作时状态混乱。
 export function setupVisualizerControls(state, dom) {
   dom.visualizerToggleBtn.addEventListener('click', async () => {
     if (state.zoomMode || state.visualizerTransitioning) return
-    state.visualizerTransitioning = true
 
-    state.visualizerMode = !state.visualizerMode
-    dom.visualizerToggleBtn.classList.toggle('active', state.visualizerMode)
-    dom.visualizerToggleBtn.textContent = state.visualizerMode ? 'Stop' : 'Visualize'
+    // 清理上一轮兜底定时器
+    if (state.visualizer.transitionTimeout) {
+      clearTimeout(state.visualizer.transitionTimeout)
+      state.visualizer.transitionTimeout = null
+    }
+    const token = ++state.visualizer.toggleToken
+
+    try {
+      state.visualizerTransitioning = true
+
+      state.visualizerMode = !state.visualizerMode
+      dom.visualizerToggleBtn.classList.toggle('active', state.visualizerMode)
+      dom.visualizerToggleBtn.textContent = state.visualizerMode ? 'Stop' : 'Visualize'
 
     if (state.visualizerMode) {
       const v = state.visualizer
       const { scene, camera } = state
       document.body.classList.add('visualizer-active')
+      // 电影色调:ACES 仅在视觉化模式启用(压高光/提暗部/色彩醇厚),退出恢复
+      state.renderer.toneMapping = THREE.ACESFilmicToneMapping
+      v.timeScale = 1
+      // 镜头光晕面片仅视觉化模式显示
+      if (v.flare) v.flare.visible = true
+      // GIF 底部游走装饰:进入 Visualize 显示(异步加载配置,失败不影响流程)
+      updateGifOverlay(true).catch(() => {})
 
       v.savedCamProxyT = state.camProxy.t
 
@@ -160,7 +190,9 @@ export function setupVisualizerControls(state, dom) {
         duration: 1,
         ease: 'back.out(1.2)',
         onComplete: () => {
-          state.visualizerTransitioning = false
+          if (state.visualizer.toggleToken === token) {
+            state.visualizerTransitioning = false
+          }
         },
       })
 
@@ -206,15 +238,57 @@ export function setupVisualizerControls(state, dom) {
       // Start audio capture in the background (non-blocking)
       dom.audioHint.classList.remove('hidden')
       initAudio(state)
-        .then(() => dom.audioHint.classList.add('hidden'))
+        .then(() => {
+          dom.audioHint.classList.add('hidden')
+          // 屏幕/麦克风均失败(无任何音频源)→ 启动内置圣咏音轨,视觉化永不静默
+          if (!state.audio.stream) startAmbientPad()
+        })
         .catch((e) => {
           console.warn('Audio init error:', e)
           dom.audioHint.classList.add('hidden')
+          startAmbientPad()
         })
     } else {
       stopVisualizerMode(state, dom, () => {
-        state.visualizerTransitioning = false
+        if (state.visualizer.toggleToken === token) {
+          state.visualizerTransitioning = false
+        }
       })
+    }
+    } catch (e) {
+      // 进入/退出过程中任何异常（如调色板取色遇污染 canvas）都不允许
+      // 让 visualizerTransitioning 永久卡死 —— 恢复一致性状态
+      console.error('Visualizer toggle failed:', e)
+      if (state.visualizer.toggleToken !== token) return // 旧过渡的异常，不恢复新状态
+      state.visualizerMode = false
+      state.visualizer.group.visible = false
+      document.body.classList.remove('visualizer-active')
+      state.renderer.toneMapping = THREE.NoToneMapping
+      state.visualizer.timeScale = 1
+      if (state.visualizer.flare) state.visualizer.flare.visible = false
+      // GIF 底部游走装饰:异常兜底隐藏
+      updateGifOverlay(false).catch(() => {})
+      state.camera.fov = CAMERA.FOV
+      state.camera.updateProjectionMatrix()
+      dom.visualizerToggleBtn.classList.remove('active')
+      dom.visualizerToggleBtn.textContent = 'Visualize'
+      state.camera.up.set(0, 1, 0)
+      // 终止可能已启动的半程动画，相机交回画廊主循环
+      gsap.killTweensOf(state.camPos)
+      gsap.killTweensOf(state.visualizer.group.position)
+      gsap.killTweensOf(state.visualizer.group.scale)
+      gsap.killTweensOf(state.bgProxy)
+      state.bgProxy.r = COLORS.BACKGROUND_RGB.r
+      state.bgProxy.g = COLORS.BACKGROUND_RGB.g
+      state.bgProxy.b = COLORS.BACKGROUND_RGB.b
+      setBackgroundRGB(state, state.bgProxy.r, state.bgProxy.g, state.bgProxy.b)
+    } finally {
+      // 兜底：过渡最迟 1.6s 后复位（token 校验，可被下一次 toggle 清理）
+      state.visualizer.transitionTimeout = setTimeout(() => {
+        if (state.visualizer.toggleToken === token) {
+          state.visualizerTransitioning = false
+        }
+      }, 1600)
     }
   })
 }
@@ -224,7 +298,16 @@ export function stopVisualizerMode(state, dom, onComplete) {
   const v = state.visualizer
   const { scene } = state
   document.body.classList.remove('visualizer-active')
+  // GIF 底部游走装饰:退出隐藏
+  updateGifOverlay(false).catch(() => {})
+  // 恢复画廊色调与镜头/时间状态
+  state.renderer.toneMapping = THREE.NoToneMapping
+  v.timeScale = 1
+  if (v.flare) v.flare.visible = false
+  state.camera.fov = CAMERA.FOV
+  state.camera.updateProjectionMatrix()
   stopAudio(state)
+  stopAmbientPad()
   dom.audioHint.classList.add('hidden')
   dom.visualizerToggleBtn.classList.remove('active')
   dom.visualizerToggleBtn.textContent = 'Visualize'

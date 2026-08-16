@@ -14,7 +14,7 @@ export const SENSITIVITY = 0.8 / (window.innerHeight * SCROLL.SENSITIVITY_DIVISO
 export function setupScrollControls(state, dom) {
   // 自动滚动开关
   dom.scrollToggleBtn.addEventListener('click', () => {
-    if (state.zoomMode || state.visualizerMode) return
+    if (state.zoomMode || state.visualizerMode || state.visualizerTransitioning) return
     state.autoScroll = !state.autoScroll
     dom.scrollToggleBtn.classList.toggle('active', state.autoScroll)
     dom.scrollToggleBtn.textContent = state.autoScroll ? 'Auto' : 'Scroll'
@@ -23,7 +23,7 @@ export function setupScrollControls(state, dom) {
   // 路径切换：重建曲线并重排画廊平面
   document.querySelectorAll('.path-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (state.zoomMode || state.visualizerMode) return
+      if (state.zoomMode || state.visualizerMode || state.visualizerTransitioning) return
       const idx = parseInt(btn.dataset.path)
       if (idx === state.currentPathIndex) return
 
@@ -55,7 +55,7 @@ export function setupScrollControls(state, dom) {
     target: window,
     type: 'wheel,touch,pointer',
     onChange: (self) => {
-      if (state.autoScroll || state.zoomMode || state.visualizerMode) return
+      if (state.autoScroll || state.zoomMode || state.visualizerMode || state.visualizerTransitioning) return
       state.targetT += self.deltaY * SENSITIVITY
       state.setCamT(state.targetT)
     },

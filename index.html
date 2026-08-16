@@ -35,7 +35,17 @@
 
     <button id="visualizer-toggle" class="pill visualizer-toggle" type="button">Visualize</button>
     <button id="zoom-close" class="zoom-close hidden" type="button" aria-label="Close zoom">×</button>
-    <button id="settings-btn" class="pill settings-btn" type="button">Settings</button>
+    <div id="zoom-label" class="zoom-label hidden"></div>
+
+    <!-- 底部右侧控制组:Galaxy 开关 / 色彩增强 / Settings(间距统一) -->
+    <div class="bottom-right-controls">
+      <button id="galaxy-toggle" class="pill galaxy-toggle" type="button">Galaxy</button>
+      <button id="color-toggle" class="pill color-toggle" type="button">Boost</button>
+      <button id="settings-btn" class="pill settings-btn" type="button">Settings</button>
+    </div>
+
+    <!-- 二次元音乐播放器(Visualize 按钮下方) -->
+    <div id="music-player-root"></div>
 
     <div id="settings-root" class="settings-root hidden">
       <div id="settings-overlay" class="settings-overlay"></div>
@@ -61,9 +71,38 @@
           <div id="settings-thumbs" class="settings-thumbs"></div>
         </div>
 
+        <div class="settings-field">
+          <span>Intro wallpapers（开场动画壁纸，上传即生效）</span>
+          <div id="settings-wallpapers" class="settings-wallpapers"></div>
+        </div>
+
+        <div class="settings-field">
+          <span>GIF 游走装饰（Visualize 模式底部游走，最多 2 张）</span>
+          <div id="settings-gifs" class="settings-gifs"></div>
+        </div>
+
+        <div class="settings-field">
+          <span>Quality</span>
+          <div class="settings-quality">
+            <label><input type="radio" name="quality" value="high"> High</label>
+            <label><input type="radio" name="quality" value="balanced" checked> Balanced</label>
+            <label><input type="radio" name="quality" value="smooth"> Smooth</label>
+          </div>
+        </div>
+
+        <div class="settings-field">
+          <span>Diagnostics</span>
+          <div id="settings-diagnostics" class="settings-diag"></div>
+        </div>
+
         <p id="settings-save-hint" class="settings-hint"></p>
 
         <div class="settings-actions">
+          <button id="settings-export" class="settings-save" type="button">Export</button>
+          <label class="settings-file" for="settings-import">
+            <input id="settings-import" type="file" accept="application/json">
+            <span class="settings-file-label">Import</span>
+          </label>
           <button id="settings-save" class="settings-save" type="button">Apply</button>
           <button id="settings-reset" class="settings-reset" type="button">Reset</button>
         </div>
@@ -81,8 +120,16 @@
       <span><kbd>Esc</kbd> Close</span>
     </div>
 
+    <!-- 首次访问操作引导提示条 -->
+    <div id="guide-hint" class="guide-hint hidden">
+      <span>Scroll to travel</span> · <span>Click a photo to focus</span> · <span>Press V for Visualize</span>
+    </div>
+
     <div id="cursor" class="cursor"></div>
     <div id="cursor-trail" class="cursor-trail"></div>
+
+    <!-- 开场文本动画挂载点（由 src/intro/intro.js 动态构建） -->
+    <div id="intro-root"></div>
 
     <script type="module" src="./src/main.js"></script>
   </body>

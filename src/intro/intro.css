@@ -1,0 +1,455 @@
+/* 开场动画：深色开场 → 字符组1 → 白屏 → 字符组2 → 进入画廊 */
+/* 纯黑背景 + 霓虹文字，独立于画廊配色，突出视觉冲击 */
+
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: #000000;
+  cursor: pointer;
+  transition: opacity 0.6s ease;
+}
+
+.intro.exit {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- 阶段 0：FallingText 下落区 ---------- */
+
+/* 动态视频壁纸层:铺满阶段容器,位于文字层之下(文字元素在 DOM 顺序其后绘制) */
+.intro-video-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.intro-stage,
+.intro-main-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5rem;
+  padding: 0 4vw;
+  overflow: hidden;
+}
+
+/* ---------- 阶段 A:ASCIIText 标题 ---------- */
+
+.intro-ascii-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: opacity 0.9s ease, filter 0.9s ease, transform 0.9s ease;
+}
+
+.intro-ascii-stage.hidden {
+  opacity: 0;
+  filter: blur(8px);
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+/* 主流程阶段:初始隐藏,交叉过渡时淡入;背景随阶段切换(壁纸化) */
+.intro-main-stage {
+  opacity: 0;
+  transition: opacity 0.9s ease, transform 0.9s ease, background 0.5s ease;
+  transform: scale(1.03);
+}
+
+.intro.transitioning .intro-main-stage {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.intro-falling {
+  position: relative;
+  width: min(920px, 92vw);
+  height: 46vh;
+  min-height: 280px;
+  text-align: center;
+  color: #ffffff;
+  text-shadow: 0 0 18px rgba(255, 255, 255, 0.35);
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  cursor: pointer;            /* 点击触发字符掉落(点击交互模式) */
+}
+
+/* FallingText 移植样式（与原版 FallingText.css 对齐） */
+.intro-falling .falling-text-target {
+  display: inline-block;
+}
+
+/* Matter.js 渲染画布：定位到容器左上角，不参与文档流 */
+.intro-falling canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* FallingText 退场:淡出 + 上移(进入字符组1 前完全退出,独立阶段衔接) */
+.intro-falling.exit {
+  opacity: 0;
+  transform: translateY(-24px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+/* 字符组1出现时，下落单词「上浮消散」为背景层（物理运动继续保留） */
+.intro-falling.dimmed {
+  opacity: 0.15;
+  transform: translateY(-24px);
+  filter: blur(4px);
+  transition: opacity 0.8s ease, transform 0.8s ease, filter 0.8s ease;
+}
+
+.intro-falling .word {
+  display: inline-block;
+  margin: 0 0.35em;
+  user-select: none;
+  white-space: pre;
+}
+
+/* 高亮词：还原原版 react-bits 的 cyan 高亮，叠加霓虹光晕 */
+.intro-falling .highlighted {
+  color: #22d3ee;
+  font-weight: 700;
+  text-shadow: 0 0 16px rgba(34, 211, 238, 0.9), 0 0 42px rgba(34, 211, 238, 0.5);
+}
+
+/* ---------- Link Start 按钮(阶段 A,赛博故障风) ---------- */
+
+.intro-link-start {
+  position: absolute;
+  bottom: 14vh;          /* 下移,远离居中的 ASCII 文字平面,不重叠 */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 0.9rem 3rem;
+  border: 1px solid rgba(255, 216, 102, 0.7);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #ffd866;
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-size: clamp(1rem, 2vw, 1.3rem);
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  /* 故障:RGB 分裂 + 毛刺双色边框 */
+  text-shadow: 2px 0 rgba(255, 60, 90, 0.55), -2px 0 rgba(60, 200, 255, 0.55),
+               0 0 14px rgba(255, 216, 102, 0.4);
+  box-shadow: 3px 0 0 rgba(255, 60, 90, 0.3), -3px 0 0 rgba(60, 200, 255, 0.3),
+              0 0 14px rgba(255, 216, 102, 0.25);
+  transition: opacity 0.7s ease, transform 0.25s ease, box-shadow 0.25s ease,
+              background 0.25s ease, border-color 0.25s ease;
+  user-select: none;
+  overflow: hidden;
+}
+
+.intro-link-start.show {
+  opacity: 1;
+  pointer-events: auto;
+  animation: intro-link-rise 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+}
+
+@keyframes intro-link-rise {
+  from { transform: translateX(-50%) translateY(14px); opacity: 0; }
+  to { transform: translateX(-50%) translateY(0); opacity: 1; }
+}
+
+/* 故障切片副本:伪元素复制文字,clip-path 切片 + 错位抖动 */
+.intro-link-start::before,
+.intro-link-start::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.intro-link-start::before {
+  color: rgba(255, 60, 90, 0.85);
+  clip-path: inset(30% 0 42% 0);
+  animation: intro-glitch-a 2.6s infinite steps(1, end);
+}
+
+.intro-link-start::after {
+  color: rgba(60, 200, 255, 0.85);
+  clip-path: inset(58% 0 18% 0);
+  animation: intro-glitch-b 2.6s infinite steps(1, end);
+}
+
+@keyframes intro-glitch-a {
+  0%, 88%, 100% { transform: translateX(-2px); opacity: 0; }
+  89% { transform: translateX(-7px); opacity: 1; }
+  92% { transform: translateX(3px); opacity: 1; }
+  95% { transform: translateX(-4px); opacity: 0; }
+}
+
+@keyframes intro-glitch-b {
+  0%, 84%, 100% { transform: translateX(2px); opacity: 0; }
+  85% { transform: translateX(6px); opacity: 1; }
+  89% { transform: translateX(-3px); opacity: 1; }
+  92% { transform: translateX(4px); opacity: 0; }
+}
+
+.intro-link-start:hover {
+  background: rgba(255, 216, 102, 0.16);
+  border-color: #ffd866;
+  box-shadow: 3px 0 0 rgba(255, 60, 90, 0.6), -3px 0 0 rgba(60, 200, 255, 0.6),
+              0 0 26px rgba(255, 216, 102, 0.55), inset 0 0 14px rgba(255, 216, 102, 0.18);
+  color: #ffe9a8;
+}
+
+/* hover 故障加剧:切片副本常显 + 抖动加快 */
+.intro-link-start:hover::before,
+.intro-link-start:hover::after {
+  opacity: 1;
+  animation-duration: 0.35s;
+}
+
+.intro-link-start:active {
+  transform: translateX(-50%) scale(0.96);
+}
+
+/* 点击反馈:故障闪烁(替代波纹,避免与 glitch 伪元素冲突) */
+.intro-link-start.clicked {
+  animation: intro-link-flash 0.5s ease-out;
+}
+
+@keyframes intro-link-flash {
+  0% { box-shadow: 0 0 40px rgba(255, 216, 102, 0.95), 4px 0 0 rgba(255, 60, 90, 0.9), -4px 0 0 rgba(60, 200, 255, 0.9); }
+  100% { box-shadow: 0 0 8px rgba(255, 216, 102, 0.2), 3px 0 0 rgba(255, 60, 90, 0.3), -3px 0 0 rgba(60, 200, 255, 0.3); }
+}
+
+.intro-link-start:disabled {
+  cursor: default;
+}
+
+.intro-hint {
+  margin: 0;
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: clamp(1.6rem, 3.2vw, 1.9rem);   /* 原尺寸 2 倍(用户指定) */
+  color: rgba(165, 243, 252, 0.65);
+  text-shadow: 0 0 10px rgba(34, 211, 238, 0.35);
+  letter-spacing: 0.08em;
+  animation: intro-hint-breathe 2.2s ease-in-out infinite;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+  user-select: none;
+}
+
+.intro-hint.fade-out {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+@keyframes intro-hint-breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.25; }
+}
+
+/* ---------- 字符组1：逐字弹入整蛊文案 ---------- */
+
+.intro-msg1 {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  gap: 0.1em;
+  max-width: min(1100px, 94vw);
+  margin: 0 auto;
+  padding: 0 3vw;
+  opacity: 0;
+  pointer-events: none;
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-weight: 600;
+  font-size: clamp(1.3rem, 4.5vw, 2.8rem);
+  line-height: 1.6;
+  color: #ffffff;
+  text-shadow: 0 0 16px rgba(255, 255, 255, 0.3);
+  letter-spacing: 0.04em;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.intro-msg1.show {
+  opacity: 1;
+  /* 字间距收拢:从松弛到紧凑,逐字弹入的收拢感 */
+  animation: intro-msg1-spacing 0.9s ease-out forwards;
+}
+
+@keyframes intro-msg1-spacing {
+  from { letter-spacing: 0.12em; }
+  to { letter-spacing: 0.04em; }
+}
+
+/* 逐字弹入：从上方落下，轻微缩放回正（0.4s 单字动画，节奏从容） */
+.intro-msg1-char {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(-0.45em) scale(0.6);
+  animation: intro-char-pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.3) forwards;
+}
+
+@keyframes intro-char-pop {
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* "点颜色"三字纯白，与整句文案统一（保留加粗作为微妙强调 + 呼吸辉光） */
+.intro-msg1-char.intro-msg1-hot-1,
+.intro-msg1-char.intro-msg1-hot-2,
+.intro-msg1-char.intro-msg1-hot-3 {
+  color: #ffffff;
+  font-weight: 800;
+  text-shadow: 0 0 16px rgba(255, 255, 255, 0.3);
+  animation: intro-char-pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.3) forwards,
+             intro-hot-glow 0.9s ease-in-out 0.5s infinite;
+}
+
+@keyframes intro-hot-glow {
+  0%, 100% { text-shadow: 0 0 12px rgba(255, 255, 255, 0.3); }
+  50% { text-shadow: 0 0 28px rgba(255, 255, 255, 0.95); }
+}
+
+.intro-msg1.exit {
+  opacity: 0;
+  transform: translateY(-0.6rem);
+}
+
+/* ---------- GlitchText 效果(字符组1,React Bits 原生化移植) ----------
+   仅引入伪元素 RGB 分裂 + clip-path 切片动画;字符内容/字号/布局不变 */
+.intro-msg1.glitch-msg::before,
+.intro-msg1.glitch-msg::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  align-content: center;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
+  white-space: pre-wrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-msg1.glitch-msg::after {
+  left: 8px;
+  text-shadow: -6px 0 rgba(255, 60, 90, 0.85);
+  animation: animate-glitch 3s infinite linear alternate-reverse;
+}
+
+.intro-msg1.glitch-msg::before {
+  left: -8px;
+  text-shadow: 6px 0 rgba(60, 200, 255, 0.85);
+  animation: animate-glitch 2s infinite linear alternate-reverse;
+}
+
+/* 字符弹入完成后(延迟 1s)伪元素淡入激活 */
+.intro-msg1.glitch-msg.show::before,
+.intro-msg1.glitch-msg.show::after {
+  opacity: 1;
+  transition: opacity 0.4s ease 1s;
+}
+
+@keyframes animate-glitch {
+  0%   { clip-path: inset(20% 0 50% 0); }
+  10%  { clip-path: inset(15% 0 55% 0); }
+  20%  { clip-path: inset(30% 0 40% 0); }
+  30%  { clip-path: inset(10% 0 60% 0); }
+  40%  { clip-path: inset(25% 0 35% 0); }
+  50%  { clip-path: inset(20% 0 50% 0); }
+  60%  { clip-path: inset(15% 0 55% 0); }
+  70%  { clip-path: inset(30% 0 40% 0); }
+  80%  { clip-path: inset(20% 0 50% 0); }
+  90%  { clip-path: inset(10% 0 60% 0); }
+  100% { clip-path: inset(30% 0 40% 0); }
+}
+
+/* ---------- WarpText 效果(字符组2,React Bits 原生化移植) ----------
+   WebGL 文字弯曲/折射;字号继承容器(适配屏幕,长句经 --msg2-scale 缩小) */
+.intro-msg1-2 {
+  /* 字符数自适应字号:长句缩小,居中展示 */
+  font-size: calc(clamp(1.8rem, 4.8vw, 3.2rem) * var(--msg2-scale, 1));
+}
+
+.intro-msg1-2 .warp-text {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.intro-msg1-2 .warp-text canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.intro-msg1-2.show .warp-text {
+  animation: intro-warp-in 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+
+@keyframes intro-warp-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* 停留期间柔和呼吸(整体美感) */
+.intro-msg1-2.show {
+  animation: intro-warp-breathe 2.6s ease-in-out 0.8s infinite;
+}
+
+@keyframes intro-warp-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.012); }
+}
+
+/* ---------- 减弱动态:跳过弹入/错峰/上浮,直接显示(可访问性) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .intro-falling.dimmed {
+    opacity: 0.15;
+    transform: none;
+    filter: none;
+  }
+  .intro-msg1-char {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .intro-msg1.show,
+  .intro-link-start.show {
+    animation: none;
+  }
+  .intro-ascii-stage.hidden,
+  .intro-main-stage {
+    transition: none;
+  }
+}

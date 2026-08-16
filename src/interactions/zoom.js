@@ -18,6 +18,14 @@ export function enterZoom(state, dom, mesh) {
   dom.scrollToggleBtn.textContent = 'Scroll'
   dom.zoomCloseBtn.classList.remove('hidden')
 
+  // 聚焦信息层:显示当前照片序号
+  const label = document.getElementById('zoom-label')
+  if (label) {
+    const idx = state.planes.indexOf(mesh)
+    label.textContent = idx >= 0 ? `#${idx + 1}` : ''
+    label.classList.remove('hidden')
+  }
+
   mesh.userData.setScale(CAMERA.MAX_SCALE * 0.85)
 
   const meshPos = mesh.position.clone()
@@ -40,6 +48,10 @@ export function exitZoom(state, dom) {
   if (!state.zoomMode) return
   state.zoomMode = false
   dom.zoomCloseBtn.classList.add('hidden')
+
+  // 隐藏聚焦信息层
+  const label = document.getElementById('zoom-label')
+  if (label) label.classList.add('hidden')
 
   if (state.zoomedMesh) {
     state.zoomedMesh.userData.setScale(1)

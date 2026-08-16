@@ -77,6 +77,10 @@ async function main() {
   await page.goto(BASE_URL, { waitUntil: 'networkidle' })
   await wait(2500)
 
+  // 跳过开场文本动画（intro overlay 会拦截后续所有点击，直接移除 DOM）
+  await page.evaluate(() => document.querySelectorAll('.intro').forEach(el => el.remove()))
+  await wait(300)
+
   // --- 核心断言 ---
   check('页面加载无运行期错误', runtimeErrors.length === 0, runtimeErrors.join(' | '))
 

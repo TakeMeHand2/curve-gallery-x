@@ -41,8 +41,8 @@ export function createWaveformRings(state, parent) {
     ring.rotation.y = Math.random() * Math.PI
     ring.userData = {
       radius,
-      spinSpeed: 0.001 + Math.random() * 0.002,
-      precessionSpeed: 0.0004 + Math.random() * 0.0008,
+      spinSpeed: 0.0013 + Math.random() * 0.0026,
+      precessionSpeed: 0.0005 + Math.random() * 0.001,
       tiltAxis: new THREE.Vector3(
         Math.random() - 0.5,
         Math.random() - 0.5,

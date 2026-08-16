@@ -5,7 +5,24 @@ import * as THREE from 'three'
 // 斜视角清晰度；不传则回退默认值 1（行为与旧版一致）。
 export function loadTextureVariants(sources, loader, anisotropy = 1) {
   return sources.map((src) => {
-    const tex = loader.load(src)
+    const tex = loader.load(
+      src,
+      undefined,
+      undefined,
+      () => {
+        // 加载失败兜底：URL 失效/IndexedDB 引用丢失时纹理为空会渲染成纯黑平面;
+        // 这里用中性色占位,并记录以便排查。
+        console.warn('Texture load failed, using neutral placeholder:', src)
+        const canvas = document.createElement('canvas')
+        canvas.width = 8
+        canvas.height = 8
+        const ctx = canvas.getContext('2d')
+        ctx.fillStyle = '#8a857c'
+        ctx.fillRect(0, 0, 8, 8)
+        tex.image = canvas
+        tex.needsUpdate = true
+      }
+    )
     // 显式声明 sRGB 色彩空间：否则图片会被当作线性值解读，
     // 渲染结果发白发灰、对比度低（three r152+ 默认 NoColorSpace）。
     tex.colorSpace = THREE.SRGBColorSpace

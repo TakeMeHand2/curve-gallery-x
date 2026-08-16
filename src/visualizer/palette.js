@@ -37,8 +37,21 @@ export function sampleImageColors(image, sampleCount = 64) {
   canvas.width = size
   canvas.height = size
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  ctx.drawImage(image, 0, 0, size, size)
-  const data = ctx.getImageData(0, 0, size, size).data
+  try {
+    ctx.drawImage(image, 0, 0, size, size)
+  } catch (e) {
+    // 跨域/不可解码图片：drawImage 抛错时直接回退（返回空样本 → 调用方用默认调色板）
+    console.warn('Image draw failed, fallback to default palette:', e)
+    return []
+  }
+  let data
+  try {
+    data = ctx.getImageData(0, 0, size, size).data
+  } catch (e) {
+    // 污染 canvas（远程图片无 CORS）：getImageData 抛 SecurityError，回退默认调色板
+    console.warn('Image palette sampling blocked (tainted canvas), fallback to default:', e)
+    return []
+  }
 
   const samples = []
   const step = Math.max(1, Math.floor(size / Math.sqrt(sampleCount)))
@@ -106,6 +119,8 @@ export function adjustColor(
 }
 
 // 将调色板应用到整个视觉化器（球体/光环/粒子/频谱条/灯光）
+// 圣咏基调固定：音符/轨道/天使光环/射线为珍珠白+金色，不随调色板变色；
+// 其余元素向亮、淡、低饱和方向派生（消除金属感与暗色调）。
 // 返回值 { bgDark, tintColor, glowColor } 供进入视觉模式时做背景淡入
 export function applyVisualizerPalette(state, palette) {
   const v = state.visualizer
@@ -115,14 +130,15 @@ export function applyVisualizerPalette(state, palette) {
   const mid = palette[Math.floor(palette.length / 2)]
   const highlight = palette[palette.length - 1]
 
-  const tintColor = adjustColor(highlight, { lighten: 0.15, saturate: 0.15 })
-  const coolCore = adjustColor(shadow, { darken: 0.25, hueShift: -0.06, saturate: -0.1 })
-  const warmRim = adjustColor(highlight, { lighten: 0.1, hueShift: 0.05, saturate: 0.2 })
-  const roseRim = adjustColor(mid, { lighten: 0.08, hueShift: 0.1, saturate: 0.25 })
-  const glowColor = adjustColor(highlight, { lighten: 0.2, saturate: 0.1 })
-  const bgDark = adjustColor(shadow, { darken: 0.55, saturate: -0.15 })
+  // 向亮、淡、低饱和方向派生，保持圣洁白/金色基调
+  const tintColor = adjustColor(highlight, { lighten: 0.45, saturate: -0.15 })
+  const coolCore = adjustColor(shadow, { lighten: 0.55, hueShift: 0.04, saturate: -0.3 })
+  const warmRim = adjustColor(highlight, { lighten: 0.4, hueShift: 0.03, saturate: -0.05 })
+  const roseRim = adjustColor(mid, { lighten: 0.45, hueShift: 0.05, saturate: -0.1 })
+  const glowColor = adjustColor(highlight, { lighten: 0.5, saturate: -0.1 })
+  const bgDark = adjustColor(shadow, { darken: 0.28, saturate: -0.35 })
 
-  // 核心球体（uniform 名与原 shader 定义一致）
+  // 核心球体（uniform 名与原 shader 定义一致；圣光基调，保留调色板细微染色）
   if (v.coreSphere && v.coreSphere.material.uniforms) {
     const uniforms = v.coreSphere.material.uniforms
     uniforms.uTintColor.value.copy(tintColor)
@@ -136,59 +152,52 @@ export function applyVisualizerPalette(state, palette) {
     v.glowSphere.material.color.copy(glowColor)
   }
 
-  // 光环
+  // 光环（金色系，轻微受调色板影响）
   const ringColors = [
-    ...palette.map((c) => c.clone()),
-    adjustColor(highlight, { lighten: 0.25 }),
+    adjustColor(highlight, { lighten: 0.3, saturate: -0.15 }),
+    adjustColor(mid, { lighten: 0.3, saturate: -0.2 }),
+    adjustColor(highlight, { lighten: 0.35 }),
   ]
   v.rings.forEach((ring, i) => {
     const c = ringColors[i % ringColors.length]
     ring.material.uniforms.uColor.value.copy(c)
   })
 
-  // 粒子系统
-  if (v.particleSystem) {
-    const geo = v.particleSystem.geometry
-    const colors = geo.attributes.color.array
-    for (let i = 0; i < colors.length / 3; i++) {
-      const c = palette[i % palette.length]
-      colors[i * 3] = c.r
-      colors[i * 3 + 1] = c.g
-      colors[i * 3 + 2] = c.b
-    }
-    geo.attributes.color.needsUpdate = true
-  }
+  // 粒子系统：羽毛粒子固定白/金（不随调色板重着色，保持圣洁）
 
-  // 波形环
+  // 波形环（亮淡低饱和）
   v.waveformRings.forEach((ring, i) => {
-    const c = palette[(i * 2) % palette.length]
+    const c = adjustColor(palette[(i * 2) % palette.length], { lighten: 0.35, saturate: -0.2 })
     ring.material.uniforms.uColor.value.copy(c)
   })
 
-  // 频谱条
+  // 圣咏音符与轨道环：珍珠白/金色固定，不随调色板变色（主角不变色）
+
+  // 圣光烛柱（柱 + 烛焰统一派生色，亮淡低饱和）
   if (v.spectrumBars) {
+    const { bars, flames } = v.spectrumBars
     v.spectrumBarColors = new Float32Array(v.spectrumBars.count * 3)
     for (let i = 0; i < v.spectrumBars.count; i++) {
-      const c = adjustColor(palette[i % palette.length], { lighten: 0.28, saturate: 0.2 })
+      const c = adjustColor(palette[i % palette.length], { lighten: 0.3, saturate: -0.25 })
       v.spectrumBarColors[i * 3] = c.r
       v.spectrumBarColors[i * 3 + 1] = c.g
       v.spectrumBarColors[i * 3 + 2] = c.b
-      v.spectrumBars.setColorAt(i, c)
+      bars.setColorAt(i, c)
+      flames[i].material.color.copy(c)
     }
-    if (v.spectrumBars.instanceColor) {
-      v.spectrumBars.instanceColor.needsUpdate = true
-    }
+    if (bars.instanceColor) bars.instanceColor.needsUpdate = true
   }
 
   // 灯光（进入时打的三个强调光 + 中心补光 + 环境光）
   v.group.children.forEach((child) => {
     if (child.isPointLight && child.userData.paletteIndex !== undefined) {
       const idx = child.userData.paletteIndex
-      child.color.copy(palette[(idx + palette.length - 1) % palette.length])
+      const c = adjustColor(palette[(idx + palette.length - 1) % palette.length], { lighten: 0.35, saturate: -0.1 })
+      child.color.copy(c)
     } else if (child.userData.isCenterLight) {
       child.color.copy(tintColor)
     } else if (child.userData.isAmbientLight) {
-      const ambientTint = adjustColor(shadow, { darken: 0.35, saturate: -0.2 })
+      const ambientTint = adjustColor(shadow, { lighten: 0.2, saturate: -0.3 })
       child.color.copy(ambientTint)
     }
   })

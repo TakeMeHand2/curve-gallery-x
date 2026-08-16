@@ -1,6 +1,7 @@
 // 场景与相机
 import * as THREE from 'three'
 import { COLORS, CAMERA } from '../config.js'
+import { attachGalaxyBackground } from './galaxy.js'
 
 export function initScene(state) {
   const scene = new THREE.Scene()
@@ -16,6 +17,10 @@ export function initScene(state) {
 
   state.scene = scene
   state.camera = camera
+
+  // 浩瀚星空银河背景(react-bits Galaxy 全屏 shader,renderOrder=-1 最远层)
+  attachGalaxyBackground(state)
+
   return { scene, camera }
 }
 
