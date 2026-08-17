@@ -50,7 +50,7 @@ export const INTRO = {
   // 动态壁纸:支持 'video(路径)' 语法(如 'video(videos/bg.mp4)'),autoplay/muted/loop 自动循环;
   // 视频建议 ≤10MB;加载失败自动回退静态背景。
   stages: {
-    ascii:   { background: '#000000' },
+    ascii:   { background: 'url(img/image23.webp)' },
     falling: { background: 'url(img/image2.webp)' },
     msg1:    { background: 'url(img/21.webp)' },
     msg2:    { background: 'url(img/image1.webp)' },
