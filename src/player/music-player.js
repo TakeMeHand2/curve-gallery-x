@@ -12,6 +12,7 @@ const EXTERNAL_THRESHOLD = 6   // 探针能量阈值(外部音乐检测)
 
 let root = null
 let audio = null
+let prefetchEl = null  // 下一首预加载器(隐藏 audio,提前拉取下一首)
 let listEl = null
 let titleEl = null
 let timeEl = null
@@ -41,7 +42,15 @@ export function initMusicPlayer(state) {
 
   // ---- 结构 ----
   audio = document.createElement('audio')
+  // 预加载策略:auto 让浏览器尽早拉取当前曲目;配合 prefetchNext 预加载下一首
+  audio.preload = 'auto'
   root.appendChild(audio)
+
+  // 下一首预加载器(切歌零缓冲):隐藏 audio 提前拉取下一首,浏览器 HTTP 缓存命中后立即播放
+  prefetchEl = document.createElement('audio')
+  prefetchEl.preload = 'auto'
+  prefetchEl.style.display = 'none'
+  root.appendChild(prefetchEl)
 
   const panel = document.createElement('div')
   panel.className = 'music-player'
@@ -160,6 +169,7 @@ export function initMusicPlayer(state) {
         audio.dataset.title = t
         titleEl.textContent = t
         onPlayerTrackChange(t)
+        prefetchNext()   // 续播时也预加载下一首
       } else {
         playIndex(0, false)
       }
@@ -221,10 +231,21 @@ function playIndex(i, autoplay = true) {
   onPlayerTrackChange(title)           // 彩蛋计时重置
   renderList()
   if (autoplay) audio.play().catch(() => {})
+  // 预加载下一首:切歌/自动连播时浏览器已缓存,播放无缓冲延迟
+  prefetchNext()
   // 持久化
   try {
     localStorage.setItem(STATE_KEY, JSON.stringify({ index: i, time: 0 }))
   } catch (e) { /* ignore */ }
+}
+
+// 预加载下一首(仅内置/相对路径曲目;上传 dataURL 无需预取)
+function prefetchNext() {
+  if (!prefetchEl) return
+  const next = playlist[current + 1]
+  if (!next || next.uploaded) return
+  prefetchEl.src = next.src
+  prefetchEl.load()
 }
 
 function togglePlay() {

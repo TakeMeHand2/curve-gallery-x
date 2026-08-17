@@ -17,6 +17,38 @@ let playingIndex = -1     // 正在播放的视频索引(-1 = 无)
 let titleWatch = ''       // 触发时的曲目标题(用于重新触发判定)
 let triggeredTitle = ''   // 本播放会话已触发过的曲目(切歌才重置,防续播死循环)
 let eggList = null        // 完整组合列表(显式 + 自动),启动时一次性解析
+let preloadVideos = []    // 当前组合预加载的 video 元素(触发时复用,零等待)
+let preloadedEggKey = ''  // 已预加载的组合 match(切歌重置)
+
+// 预加载组合 MP4:命中组合曲目即提前拉取,触发时已缓冲 → 播放不卡顿。
+// 视频必须挂载 DOM 才会加载,用 offscreen 隐藏层承载;触发时移入 overlay 复用。
+export function preloadEggVideos(egg) {
+  if (!egg || !egg.videos?.length) return
+  if (preloadedEggKey === egg.match) return
+  releasePreloads()
+  preloadedEggKey = egg.match
+  preloadVideos = egg.videos.map((src) => {
+    const v = document.createElement('video')
+    v.className = 'easter-preload'
+    v.preload = 'auto'
+    v.muted = true          // 预加载不发声(触发时恢复)
+    v.playsInline = true
+    v.src = src
+    document.body.appendChild(v)
+    return v
+  })
+}
+
+// 释放预加载视频(暂停 + 清空 src,释放解码资源)
+function releasePreloads() {
+  preloadVideos.forEach((v) => {
+    v.pause()
+    v.removeAttribute('src')
+    v.load()
+    v.remove()
+  })
+  preloadVideos = []
+}
 
 // 组合列表 = config 显式 EASTER_EGGS + videos/manifest 自动组合。
 // 自动组合约定:public/videos/ 中文件名形如「关键词-任意名.mp4」(第一个 - 前为关键词)的
@@ -67,6 +99,8 @@ export function initEasterEgg(state) {
     const list = eggList || EASTER_EGGS
     const egg = list.find((e) => title.includes(e.match))
     if (!egg) return
+    // 命中组合曲目:提前预加载该组合 MP4(触发时零等待);未达阈值不触发
+    preloadEggVideos(egg)
     if (audio.currentTime >= EASTER_TRIGGER_SECONDS) {
       trigger(egg, title)
     }
@@ -77,6 +111,9 @@ export function initEasterEgg(state) {
 export function onPlayerTrackChange(title) {
   titleWatch = title
   triggeredTitle = ''
+  // 切歌:释放旧组合的预加载视频,新组合重新预加载
+  preloadedEggKey = ''
+  releasePreloads()
 }
 
 // 彩蛋激活中拦截播放器操作(仅 × 可退出)
@@ -109,10 +146,20 @@ function buildOverlay(egg) {
 
   const isLcr = egg.layout === 'lcr'
   videos = egg.videos.map((src, i) => {
-    const video = document.createElement('video')
-    video.src = src
-    video.muted = false
-    video.playsInline = true
+    // 优先复用预加载的视频(已缓冲,立即播放);未预加载(直接触发)则新建
+    const fileName = src.split('/').pop()
+    const ci = preloadVideos.findIndex((v) => v.src.endsWith(fileName))
+    let video = null
+    if (ci >= 0) {
+      video = preloadVideos.splice(ci, 1)[0]
+      video.classList.remove('easter-preload')
+      video.muted = false   // 恢复声音(彩蛋播放时 MP3 已暂停,无双音源)
+    } else {
+      video = document.createElement('video')
+      video.src = src
+      video.muted = false
+      video.playsInline = true
+    }
     // 无 controls:不可拖动进度、不可手动重播(只自动播放一次)
     video.addEventListener('ended', () => onVideoEnded(i))
     video.addEventListener('error', () => onVideoError(i))
@@ -198,6 +245,7 @@ function cleanup() {
     v.load()
   })
   videos = []
+  releasePreloads()   // 释放残留预加载(彩蛋结束/取消)
   if (overlayEl) {
     overlayEl.remove()
     overlayEl = null

@@ -628,6 +628,17 @@ body.visualizer-active .color-toggle {
 }
 
 /* ---------- MP3↔MP4 联动彩蛋 overlay ---------- */
+/* 预加载层:offscreen 承载组合 MP4(挂载 DOM 才能加载,触发时移入 overlay 复用) */
+.easter-preload {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .easter-overlay {
   position: fixed;
   inset: 0;
